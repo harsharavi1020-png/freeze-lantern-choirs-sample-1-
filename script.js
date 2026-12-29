@@ -12,6 +12,7 @@ const overlayDesc = document.getElementById("overlay-desc");
 const finalScoreWrap = document.getElementById("final-score");
 const finalScoreValue = document.getElementById("final-score-value");
 const startBtn = document.getElementById("start-btn");
+const freezeBtn = document.getElementById("freeze-btn");
 const pauseBtn = document.getElementById("pause-btn");
 const restartBtn = document.getElementById("restart-btn");
 
@@ -222,8 +223,10 @@ function startGame() {
 
   updateHUD();
   overlay.classList.add("hidden");
+  freezeBtn.disabled = false;
   pauseBtn.disabled = false;
   restartBtn.disabled = false;
+  freezeBtn.textContent = "Freeze (F)";
   pauseBtn.textContent = "Pause";
   lastTime = performance.now();
 }
@@ -258,6 +261,7 @@ function endGame() {
   finalScoreValue.textContent = score;
   finalScoreWrap.hidden = false;
   startBtn.textContent = "Play Again";
+  freezeBtn.disabled = true;
   pauseBtn.disabled = true;
   overlay.classList.remove("hidden");
 }
@@ -352,6 +356,39 @@ function updatePlayer(dt) {
   player.bobPhase += dt * (2.5 + moveRatio * 6);
 }
 
+const FREEZE_DURATION = 4;
+
+function triggerFreeze() {
+  if (state !== "playing") return;
+  const active = lanterns.filter((l) => !l.frozenTime || l.frozenTime <= 0);
+  if (active.length === 0) return;
+
+  // Prefer freezing a moving choir group closest to the frost line, otherwise lowest lantern
+  active.sort((a, b) => b.y - a.y);
+  const target = active.find((l) => l.groupId != null) || active[0];
+
+  if (target.groupId != null) {
+    for (const l of lanterns) {
+      if (l.groupId === target.groupId) {
+        l.frozenTime = FREEZE_DURATION;
+        createBurst(l.x, l.y, "#7cd4f0");
+      }
+    }
+  } else {
+    target.frozenTime = FREEZE_DURATION;
+    createBurst(target.x, target.y, "#7cd4f0");
+  }
+
+  freezeBtn.disabled = true;
+  freezeBtn.textContent = "Frozen...";
+  setTimeout(() => {
+    if (state === "playing") {
+      freezeBtn.disabled = false;
+      freezeBtn.textContent = "Freeze (F)";
+    }
+  }, FREEZE_DURATION * 1000);
+}
+
 function update(dt) {
   sceneTime += dt;
   updatePlayer(dt);
@@ -396,6 +433,13 @@ function update(dt) {
 
   for (let i = lanterns.length - 1; i >= 0; i--) {
     const l = lanterns[i];
+    if (l.frozenTime > 0) {
+      l.frozenTime -= dt;
+      if (l.frozenTime <= 0) {
+        l.frozenTime = 0;
+      }
+      continue;
+    }
     l.age += dt;
     const t = l.age * l.swayFreq + l.swayPhase;
 
@@ -650,6 +694,18 @@ function drawLantern(l) {
   // Top cap
   ctx.fillStyle = "#0b1626";
   ctx.fillRect(l.x - l.r * 0.35, l.y - l.r - 3, l.r * 0.7, 5);
+
+  // Crystalline frost ring when frozen
+  if (l.frozenTime > 0) {
+    const ratio = Math.max(0, l.frozenTime / FREEZE_DURATION);
+    ctx.save();
+    ctx.strokeStyle = "#b8f1ff";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(l.x, l.y, l.r + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function drawParticles() {
@@ -799,6 +855,7 @@ startBtn.addEventListener("click", () => {
   }
 });
 
+freezeBtn.addEventListener("click", triggerFreeze);
 pauseBtn.addEventListener("click", togglePause);
 restartBtn.addEventListener("click", startGame);
 
@@ -807,6 +864,9 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
   if (e.code === "ArrowUp" || e.code === "KeyW") keys.up = true;
   if (e.code === "ArrowDown" || e.code === "KeyS") keys.down = true;
+  if (e.code === "KeyF" && state === "playing" && !freezeBtn.disabled) {
+    triggerFreeze();
+  }
 
   if (
     ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.code)

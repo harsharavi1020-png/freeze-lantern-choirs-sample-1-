@@ -262,6 +262,18 @@ body {
   cursor: not-allowed;
 }
 
+.btn-freeze {
+  color: #07111e;
+  background: linear-gradient(135deg, #b8f1ff 0%, var(--frost) 100%);
+  border-color: rgba(124, 212, 240, 0.7);
+  box-shadow: 0 4px 16px rgba(124, 212, 240, 0.25);
+}
+
+.btn-freeze:hover:not(:disabled) {
+  background: linear-gradient(135deg, #d7f7ff 0%, #98e0f7 100%);
+  border-color: #ffffff;
+}
+
 @media (max-width: 640px) {
   .brand h1 {
     font-size: 0.85rem;
