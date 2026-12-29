@@ -169,13 +169,21 @@ function spawnLantern() {
   });
 }
 
+const CHOIR_RHYTHMS = [
+  { name: "Adagio", pattern: "sway", speedMult: 0.78, swayAmp: 36, swayFreq: 1.05 },
+  { name: "Andante", pattern: "sine", speedMult: 1.0, swayAmp: 58, swayFreq: 1.65 },
+  { name: "Allegro", pattern: "zigzag", speedMult: 1.25, swayAmp: 44, swayFreq: 2.35 },
+  { name: "Waltz", pattern: "spiral", speedMult: 0.92, swayAmp: 48, swayFreq: 1.85 }
+];
+
 function spawnChoirGroup() {
   const groupId = nextGroupId++;
   const color = LANTERN_PALETTE[Math.floor(Math.random() * LANTERN_PALETTE.length)];
-  const pattern = Math.random() < 0.5 ? "sine" : "sway";
+  const rhythm = CHOIR_RHYTHMS[groupId % CHOIR_RHYTHMS.length];
   const margin = 150;
   const centerX = margin + Math.random() * Math.max(40, width - margin * 2);
-  const speed = 52 + Math.min(score * 0.1, 75);
+  const baseSpeed = (level >= 2 ? 64 : 50) + Math.min(score * 0.1, 75);
+  const speed = baseSpeed * rhythm.speedMult;
   const offsets = [-68, 0, 68];
 
   offsets.forEach((dx, idx) => {
@@ -186,10 +194,11 @@ function spawnChoirGroup() {
       r: idx === 1 ? 26 : 21,
       vy: speed,
       age: 0,
-      pattern,
-      swayPhase: 0,
-      swayAmp: 46,
-      swayFreq: 1.6,
+      pattern: rhythm.pattern,
+      rhythmName: rhythm.name,
+      swayPhase: idx * 0.25,
+      swayAmp: rhythm.swayAmp,
+      swayFreq: rhythm.swayFreq,
       pulsePhase: idx * 0.7,
       groupId,
       color,
