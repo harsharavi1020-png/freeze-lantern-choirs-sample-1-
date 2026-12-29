@@ -36,6 +36,22 @@ let spawnTimer = 0;
 let lastTime = 0;
 let sceneTime = 0;
 
+// Sample player character (Lantern Keeper) with smooth movement
+const keys = { left: false, right: false, up: false };
+const player = {
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  facing: 1,
+  speed: 320,
+  accel: 1800,
+  friction: 0.86,
+  bobPhase: 0,
+  grounded: true,
+  initialized: false
+};
+
 bestEl.textContent = best;
 
 function resize() {
@@ -49,6 +65,14 @@ function resize() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   initRoomScene();
+  if (!player.initialized) {
+    player.x = width / 2;
+    player.y = frostLineY();
+    player.initialized = true;
+  } else {
+    player.x = Math.max(50, Math.min(width - 50, player.x));
+    if (player.grounded) player.y = frostLineY();
+  }
   if (snowflakes.length === 0) {
     initSnow();
   }
@@ -214,8 +238,51 @@ function handlePointer(clientX, clientY) {
   }
 }
 
+function updatePlayer(dt) {
+  const inputX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  if (inputX !== 0) {
+    player.vx += inputX * player.accel * dt;
+    player.facing = inputX;
+  } else {
+    // Smooth exponential-like damping so the character glides to a stop
+    player.vx *= Math.pow(player.friction, dt * 60);
+    if (Math.abs(player.vx) < 2) player.vx = 0;
+  }
+
+  player.vx = Math.max(-player.speed, Math.min(player.speed, player.vx));
+  player.x += player.vx * dt;
+
+  // Keep player inside the room pillars
+  const pad = Math.min(72, width * 0.08) + 28;
+  if (player.x < pad) {
+    player.x = pad;
+    player.vx = 0;
+  } else if (player.x > width - pad) {
+    player.x = width - pad;
+    player.vx = 0;
+  }
+
+  // Gentle jump / float
+  const floorY = frostLineY();
+  if (keys.up && player.grounded) {
+    player.vy = -380;
+    player.grounded = false;
+  }
+  player.vy += 980 * dt;
+  player.y += player.vy * dt;
+  if (player.y >= floorY) {
+    player.y = floorY;
+    player.vy = 0;
+    player.grounded = true;
+  }
+
+  const moveRatio = Math.min(1, Math.abs(player.vx) / player.speed);
+  player.bobPhase += dt * (2.5 + moveRatio * 6);
+}
+
 function update(dt) {
   sceneTime += dt;
+  updatePlayer(dt);
 
   // Always drift snow / magical motes for lively atmosphere
   for (const s of snowflakes) {
@@ -511,12 +578,94 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
+function drawPlayer() {
+  const bob = Math.sin(player.bobPhase) * (Math.abs(player.vx) > 20 ? 3.5 : 1.5);
+  const px = player.x;
+  const py = player.y + bob;
+  const f = player.facing;
+
+  // Soft ground shadow
+  const shadowScale = Math.max(0.45, 1 - (frostLineY() - player.y) / 140);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.beginPath();
+  ctx.ellipse(px, frostLineY() + 2, 20 * shadowScale, 5 * shadowScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Gentle frost aura behind player
+  const aura = ctx.createRadialGradient(px, py - 28, 6, px, py - 28, 52);
+  aura.addColorStop(0, "rgba(124, 212, 240, 0.2)");
+  aura.addColorStop(1, "transparent");
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(px, py - 28, 52, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cloak body
+  ctx.fillStyle = "#1f3a5c";
+  ctx.beginPath();
+  ctx.moveTo(px, py - 46);
+  ctx.quadraticCurveTo(px - 22, py - 20, px - 18, py);
+  ctx.lineTo(px + 18, py);
+  ctx.quadraticCurveTo(px + 22, py - 20, px, py - 46);
+  ctx.closePath();
+  ctx.fill();
+
+  // Frost trim along scarf
+  ctx.fillStyle = "#7cd4f0";
+  ctx.beginPath();
+  ctx.ellipse(px, py - 38, 12, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hood / Head
+  ctx.fillStyle = "#2b4f7a";
+  ctx.beginPath();
+  ctx.arc(px, py - 50, 12, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing eyes facing movement direction
+  ctx.fillStyle = "#fff4cf";
+  ctx.beginPath();
+  ctx.arc(px + f * 4, py - 51, 2, 0, Math.PI * 2);
+  ctx.arc(px + f * 9, py - 51, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Handheld lantern with smooth sway
+  const handX = px + f * 22;
+  const handY = py - 24 + Math.sin(sceneTime * 3.2) * 2 - player.vx * 0.01;
+  const lGlow = ctx.createRadialGradient(handX, handY, 2, handX, handY, 34);
+  lGlow.addColorStop(0, "rgba(247, 201, 107, 0.55)");
+  lGlow.addColorStop(1, "transparent");
+  ctx.fillStyle = lGlow;
+  ctx.beginPath();
+  ctx.arc(handX, handY, 34, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Arm/handle to lantern
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(px + f * 10, py - 32);
+  ctx.lineTo(handX, handY - 6);
+  ctx.stroke();
+
+  // Lantern core
+  ctx.fillStyle = "#f7c96b";
+  ctx.beginPath();
+  ctx.ellipse(handX, handY, 5.5, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fff9e2";
+  ctx.beginPath();
+  ctx.arc(handX, handY, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function loop(now) {
   const dt = Math.min((now - lastTime) / 1000 || 0, 0.05);
   lastTime = now;
 
   update(dt);
   drawBackground();
+  drawPlayer();
   for (const l of lanterns) drawLantern(l);
   drawParticles();
 
@@ -542,10 +691,20 @@ pauseBtn.addEventListener("click", togglePause);
 restartBtn.addEventListener("click", startGame);
 
 window.addEventListener("keydown", (e) => {
+  if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
+  if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
+  if (e.code === "ArrowUp" || e.code === "KeyW") keys.up = true;
+
   if (e.code === "Space" && (state === "playing" || state === "paused")) {
     e.preventDefault();
     togglePause();
   }
+});
+
+window.addEventListener("keyup", (e) => {
+  if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+  if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+  if (e.code === "ArrowUp" || e.code === "KeyW") keys.up = false;
 });
 
 // Init
