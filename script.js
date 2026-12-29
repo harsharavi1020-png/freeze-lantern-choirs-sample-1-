@@ -3,6 +3,7 @@ const ctx = canvas.getContext("2d");
 
 const scoreEl = document.getElementById("score");
 const comboEl = document.getElementById("combo");
+const litEl = document.getElementById("lit");
 const livesEl = document.getElementById("lives");
 const bestEl = document.getElementById("best");
 
@@ -97,9 +98,12 @@ function initRoomScene() {
       ropeLen: 50 + (i % 3) * 26 + archDrop,
       r: 10 + (i % 3) * 3.5,
       phase: i * 0.9,
-      color: LANTERN_PALETTE[i % LANTERN_PALETTE.length]
+      color: LANTERN_PALETTE[i % LANTERN_PALETTE.length],
+      lit: false,
+      lightAnim: 0
     };
   });
+  updateHUD();
 
   stars = Array.from({ length: 28 }, () => ({
     x: 0.32 + Math.random() * 0.36,
@@ -205,9 +209,26 @@ function createBurst(x, y, color) {
   }
 }
 
+function lightUpByColor(colorName) {
+  let litAny = false;
+  for (const al of ambientLanterns) {
+    if (!al.lit && al.color.name === colorName) {
+      al.lit = true;
+      al.lightAnim = 1;
+      createBurst(al.x, al.ropeLen, al.color.body);
+      litAny = true;
+    }
+  }
+  if (litAny) updateHUD();
+}
+
 function updateHUD() {
   scoreEl.textContent = score;
   comboEl.textContent = `x${combo}`;
+  if (litEl) {
+    const litCount = ambientLanterns.filter((al) => al.lit).length;
+    litEl.textContent = `${litCount}/${ambientLanterns.length}`;
+  }
   livesEl.textContent = lives;
   bestEl.textContent = best;
 }
@@ -218,6 +239,10 @@ function startGame() {
   lives = 3;
   lanterns = [];
   particles = [];
+  for (const al of ambientLanterns) {
+    al.lit = false;
+    al.lightAnim = 0;
+  }
   spawnTimer = 0.25;
   state = "playing";
 
@@ -282,6 +307,7 @@ function handlePointer(clientX, clientY) {
         localStorage.setItem(STORAGE_KEY, String(best));
       }
       createBurst(l.x, l.y, l.color.body);
+      lightUpByColor(l.color.name);
       updateHUD();
       return;
     }
@@ -378,6 +404,7 @@ function triggerFreeze() {
     target.frozenTime = FREEZE_DURATION;
     createBurst(target.x, target.y, "#7cd4f0");
   }
+  lightUpByColor("frost");
 
   freezeBtn.disabled = true;
   freezeBtn.textContent = "Frozen...";
@@ -392,6 +419,13 @@ function triggerFreeze() {
 function update(dt) {
   sceneTime += dt;
   updatePlayer(dt);
+
+  // Smoothly animate lighting-up pulse on room lanterns
+  for (const al of ambientLanterns) {
+    if (al.lightAnim > 0) {
+      al.lightAnim = Math.max(0, al.lightAnim - dt * 1.4);
+    }
+  }
 
   // Always drift snow / magical motes for lively atmosphere
   for (const s of snowflakes) {
@@ -615,10 +649,11 @@ function drawBackground() {
     ctx.lineTo(lx, ly - al.r);
     ctx.stroke();
 
-    // Pulsing multi-color ambient glow
-    const glowR = al.r * 5.6 * pulse;
+    // Hanging lantern glow (dim when waiting for condition, radiant when lit)
+    const litBoost = al.lit ? 1 + al.lightAnim * 0.9 : 0.18;
+    const glowR = al.r * (al.lit ? 5.8 : 2.6) * pulse * litBoost;
     const glow = ctx.createRadialGradient(lx, ly, al.r * 0.2, lx, ly, glowR);
-    glow.addColorStop(0, al.color.glow);
+    glow.addColorStop(0, al.lit ? al.color.glow : "rgba(180, 200, 225, 0.12)");
     glow.addColorStop(1, "transparent");
     ctx.fillStyle = glow;
     ctx.beginPath();
@@ -626,16 +661,19 @@ function drawBackground() {
     ctx.fill();
 
     // Lantern glass body
+    ctx.save();
+    ctx.globalAlpha = al.lit ? 1 : 0.32;
     ctx.fillStyle = al.color.body;
     ctx.beginPath();
     ctx.ellipse(lx, ly, al.r * 0.72, al.r, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Bright candle core
-    ctx.fillStyle = al.color.core;
+    ctx.fillStyle = al.lit ? al.color.core : "rgba(220, 230, 245, 0.35)";
     ctx.beginPath();
     ctx.arc(lx, ly + 1, al.r * 0.35, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
 
   // Floating magical dust motes / snow
