@@ -17,6 +17,14 @@ const restartBtn = document.getElementById("restart-btn");
 
 const STORAGE_KEY = "freeze-lantern-choirs-best";
 
+const LANTERN_PALETTE = [
+  { name: "gold", body: "#f7c96b", glow: "rgba(247, 201, 107, 0.5)", core: "#fff7dc", points: 10 },
+  { name: "frost", body: "#7cd4f0", glow: "rgba(124, 212, 240, 0.5)", core: "#ecfbff", points: 25 },
+  { name: "violet", body: "#c084fc", glow: "rgba(192, 132, 252, 0.5)", core: "#f5e8ff", points: 20 },
+  { name: "rose", body: "#fb7185", glow: "rgba(251, 113, 133, 0.5)", core: "#ffe8ec", points: 15 },
+  { name: "emerald", body: "#6ee7b7", glow: "rgba(110, 231, 183, 0.5)", core: "#e6fff4", points: 30 }
+];
+
 let width = 0;
 let height = 0;
 let dpr = 1;
@@ -78,17 +86,17 @@ function resize() {
 }
 
 function initRoomScene() {
-  const count = Math.max(5, Math.min(9, Math.floor(width / 170)));
+  const count = Math.max(7, Math.min(12, Math.floor(width / 130)));
   ambientLanterns = Array.from({ length: count }, (_, i) => {
     const t = count === 1 ? 0.5 : i / (count - 1);
-    const x = width * (0.1 + t * 0.8);
-    const archDrop = Math.sin(t * Math.PI) * 36;
+    const x = width * (0.08 + t * 0.84);
+    const archDrop = Math.sin(t * Math.PI) * 42;
     return {
       x,
-      ropeLen: 52 + (i % 2) * 28 + archDrop,
-      r: 11 + (i % 3) * 3,
-      phase: i * 1.1,
-      hue: i % 3 === 0 ? "frost" : "gold"
+      ropeLen: 50 + (i % 3) * 26 + archDrop,
+      r: 10 + (i % 3) * 3.5,
+      phase: i * 0.9,
+      color: LANTERN_PALETTE[i % LANTERN_PALETTE.length]
     };
   });
 
@@ -116,8 +124,8 @@ function frostLineY() {
 }
 
 function spawnLantern() {
-  const isFrost = Math.random() < 0.28;
-  const radius = isFrost ? 24 : 28;
+  const color = LANTERN_PALETTE[Math.floor(Math.random() * LANTERN_PALETTE.length)];
+  const radius = color.name === "emerald" ? 22 : 25 + Math.random() * 5;
   const margin = 60;
   const x = margin + Math.random() * Math.max(40, width - margin * 2);
   const speedBase = 58 + Math.min(score * 0.14, 95);
@@ -129,8 +137,9 @@ function spawnLantern() {
     vy: speedBase + Math.random() * 28,
     swayPhase: Math.random() * Math.PI * 2,
     swayAmp: 14 + Math.random() * 18,
-    type: isFrost ? "frost" : "gold",
-    points: isFrost ? 25 : 10
+    pulsePhase: Math.random() * Math.PI * 2,
+    color,
+    points: color.points
   });
 }
 
@@ -224,7 +233,7 @@ function handlePointer(clientX, clientY) {
         best = score;
         localStorage.setItem(STORAGE_KEY, String(best));
       }
-      createBurst(l.x, l.y, l.type === "frost" ? "#7cd4f0" : "#f7c96b");
+      createBurst(l.x, l.y, l.color.body);
       updateHUD();
       return;
     }
@@ -497,29 +506,24 @@ function drawBackground() {
     ctx.lineTo(lx, ly - al.r);
     ctx.stroke();
 
-    // Warm ambient glow
-    const glowR = al.r * 5.2 * pulse;
+    // Pulsing multi-color ambient glow
+    const glowR = al.r * 5.6 * pulse;
     const glow = ctx.createRadialGradient(lx, ly, al.r * 0.2, lx, ly, glowR);
-    if (al.hue === "frost") {
-      glow.addColorStop(0, "rgba(124, 212, 240, 0.32)");
-      glow.addColorStop(1, "transparent");
-    } else {
-      glow.addColorStop(0, "rgba(247, 201, 107, 0.34)");
-      glow.addColorStop(1, "transparent");
-    }
+    glow.addColorStop(0, al.color.glow);
+    glow.addColorStop(1, "transparent");
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(lx, ly, glowR, 0, Math.PI * 2);
     ctx.fill();
 
     // Lantern glass body
-    ctx.fillStyle = al.hue === "frost" ? "rgba(124, 212, 240, 0.85)" : "rgba(247, 201, 107, 0.9)";
+    ctx.fillStyle = al.color.body;
     ctx.beginPath();
     ctx.ellipse(lx, ly, al.r * 0.72, al.r, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Bright candle core
-    ctx.fillStyle = al.hue === "frost" ? "#effcff" : "#fff7dc";
+    ctx.fillStyle = al.color.core;
     ctx.beginPath();
     ctx.arc(lx, ly + 1, al.r * 0.35, 0, Math.PI * 2);
     ctx.fill();
@@ -546,18 +550,16 @@ function drawBackground() {
 }
 
 function drawLantern(l) {
-  const isFrost = l.type === "frost";
-  const glowColor = isFrost ? "rgba(124, 212, 240, 0.45)" : "rgba(247, 201, 107, 0.45)";
-  const bodyColor = isFrost ? "#7cd4f0" : "#f7c96b";
-  const coreColor = isFrost ? "#e6faff" : "#fff4cf";
+  const pulse = 0.9 + 0.14 * Math.sin(sceneTime * 3 + (l.pulsePhase || 0));
+  const glowR = l.r * 2.5 * pulse;
 
   // Soft outer glow
-  const glow = ctx.createRadialGradient(l.x, l.y, l.r * 0.2, l.x, l.y, l.r * 2.1);
-  glow.addColorStop(0, glowColor);
+  const glow = ctx.createRadialGradient(l.x, l.y, l.r * 0.2, l.x, l.y, glowR);
+  glow.addColorStop(0, l.color.glow);
   glow.addColorStop(1, "transparent");
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(l.x, l.y, l.r * 2.1, 0, Math.PI * 2);
+  ctx.arc(l.x, l.y, glowR, 0, Math.PI * 2);
   ctx.fill();
 
   // Lantern string
@@ -569,13 +571,13 @@ function drawLantern(l) {
   ctx.stroke();
 
   // Lantern body
-  ctx.fillStyle = bodyColor;
+  ctx.fillStyle = l.color.body;
   ctx.beginPath();
   ctx.ellipse(l.x, l.y, l.r * 0.82, l.r, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Inner bright core
-  ctx.fillStyle = coreColor;
+  ctx.fillStyle = l.color.core;
   ctx.beginPath();
   ctx.ellipse(l.x, l.y + 2, l.r * 0.4, l.r * 0.5, 0, 0, Math.PI * 2);
   ctx.fill();
