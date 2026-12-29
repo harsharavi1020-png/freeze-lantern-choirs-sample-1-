@@ -123,23 +123,67 @@ function frostLineY() {
   return height - 86;
 }
 
+const PATTERNS = ["sway", "sine", "spiral", "zigzag"];
+let nextGroupId = 1;
+
 function spawnLantern() {
+  // 25% chance to spawn a synchronized 3-lantern choir formation
+  if (Math.random() < 0.25) {
+    spawnChoirGroup();
+    return;
+  }
+
   const color = LANTERN_PALETTE[Math.floor(Math.random() * LANTERN_PALETTE.length)];
+  const pattern = PATTERNS[Math.floor(Math.random() * PATTERNS.length)];
   const radius = color.name === "emerald" ? 22 : 25 + Math.random() * 5;
-  const margin = 60;
+  const margin = 90;
   const x = margin + Math.random() * Math.max(40, width - margin * 2);
-  const speedBase = 58 + Math.min(score * 0.14, 95);
+  const speedBase = 55 + Math.min(score * 0.12, 90);
 
   lanterns.push({
     x,
+    baseX: x,
     y: -radius - 20,
     r: radius,
-    vy: speedBase + Math.random() * 28,
+    vy: speedBase + Math.random() * 24,
+    age: 0,
+    pattern,
     swayPhase: Math.random() * Math.PI * 2,
-    swayAmp: 14 + Math.random() * 18,
+    swayAmp: pattern === "sine" ? 55 + Math.random() * 35 : 22 + Math.random() * 22,
+    swayFreq: pattern === "zigzag" ? 2.4 : 1.5 + Math.random() * 0.8,
     pulsePhase: Math.random() * Math.PI * 2,
+    groupId: null,
     color,
     points: color.points
+  });
+}
+
+function spawnChoirGroup() {
+  const groupId = nextGroupId++;
+  const color = LANTERN_PALETTE[Math.floor(Math.random() * LANTERN_PALETTE.length)];
+  const pattern = Math.random() < 0.5 ? "sine" : "sway";
+  const margin = 150;
+  const centerX = margin + Math.random() * Math.max(40, width - margin * 2);
+  const speed = 52 + Math.min(score * 0.1, 75);
+  const offsets = [-68, 0, 68];
+
+  offsets.forEach((dx, idx) => {
+    lanterns.push({
+      x: centerX + dx,
+      baseX: centerX + dx,
+      y: -40 - Math.abs(idx - 1) * 28,
+      r: idx === 1 ? 26 : 21,
+      vy: speed,
+      age: 0,
+      pattern,
+      swayPhase: 0,
+      swayAmp: 46,
+      swayFreq: 1.6,
+      pulsePhase: idx * 0.7,
+      groupId,
+      color,
+      points: color.points + 5
+    });
   });
 }
 
@@ -347,11 +391,32 @@ function update(dt) {
   }
 
   const lineY = frostLineY();
+  const minX = 56;
+  const maxX = width - 56;
+
   for (let i = lanterns.length - 1; i >= 0; i--) {
     const l = lanterns[i];
-    l.swayPhase += dt * 1.8;
-    l.y += l.vy * dt;
-    l.x += Math.sin(l.swayPhase) * l.swayAmp * dt;
+    l.age += dt;
+    const t = l.age * l.swayFreq + l.swayPhase;
+
+    if (l.pattern === "sine") {
+      l.x = l.baseX + Math.sin(t) * l.swayAmp;
+      l.y += l.vy * dt;
+    } else if (l.pattern === "spiral") {
+      l.x = l.baseX + Math.cos(t * 1.4) * (l.swayAmp * 0.9);
+      l.y += (l.vy + Math.sin(t * 1.4) * 32) * dt;
+    } else if (l.pattern === "zigzag") {
+      const tri = (2 / Math.PI) * Math.asin(Math.sin(t));
+      l.x = l.baseX + tri * (l.swayAmp * 1.3);
+      l.y += l.vy * dt;
+    } else {
+      // Gentle sway
+      l.x = l.baseX + Math.sin(t * 0.85) * l.swayAmp;
+      l.y += l.vy * dt;
+    }
+
+    // Keep lanterns comfortably inside the room width
+    l.x = Math.max(minX, Math.min(maxX, l.x));
 
     if (l.y - l.r > lineY) {
       lanterns.splice(i, 1);
@@ -680,6 +745,31 @@ function drawPlayer() {
   ctx.fill();
 }
 
+function drawChoirLinks() {
+  const groups = new Map();
+  for (const l of lanterns) {
+    if (l.groupId == null) continue;
+    if (!groups.has(l.groupId)) groups.set(l.groupId, []);
+    groups.get(l.groupId).push(l);
+  }
+
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    members.sort((a, b) => a.x - b.x);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(members[0].x, members[0].y);
+    for (let i = 1; i < members.length; i++) {
+      ctx.lineTo(members[i].x, members[i].y);
+    }
+    ctx.strokeStyle = members[0].color.glow;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 6]);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function loop(now) {
   const dt = Math.min((now - lastTime) / 1000 || 0, 0.05);
   lastTime = now;
@@ -687,6 +777,7 @@ function loop(now) {
   update(dt);
   drawBackground();
   drawPlayer();
+  drawChoirLinks();
   for (const l of lanterns) drawLantern(l);
   drawParticles();
 
