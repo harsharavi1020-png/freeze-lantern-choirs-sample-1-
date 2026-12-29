@@ -7,79 +7,61 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="site-header">
-    <nav class="nav">
-      <a href="#home" class="logo">Freeze Lantern Choirs</a>
-      <ul class="nav-links">
-        <li><a href="#about">About</a></li>
-        <li><a href="#performances">Performances</a></li>
-        <li><a href="#join">Join</a></li>
-        <li><a href="#contact">Contact</a></li>
-      </ul>
-    </nav>
-  </header>
+  <div class="game-shell">
+    <canvas id="game-canvas" aria-label="Freeze Lantern Choirs 2D Game"></canvas>
 
-  <main>
-    <section id="home" class="hero">
-      <div class="lantern-glow" aria-hidden="true"></div>
-      <div class="hero-content">
+    <!-- Top HUD -->
+    <header class="hud-top">
+      <div class="brand">
+        <span class="lantern-dot" aria-hidden="true"></span>
         <h1>Freeze Lantern Choirs</h1>
-        <p>Vocal harmonies inspired by winter light, stillness, and resonance.</p>
-        <a href="#performances" class="btn">Upcoming Performances</a>
       </div>
-    </section>
 
-    <section id="about" class="section">
-      <div class="container">
-        <h2>About the Choir</h2>
-        <p>
-          Freeze Lantern Choirs brings together vocalists of all backgrounds to perform
-          contemporary choral works and atmospheric seasonal concerts.
-        </p>
-      </div>
-    </section>
-
-    <section id="performances" class="section section-alt">
-      <div class="container">
-        <h2>Upcoming Performances</h2>
-        <div class="cards" id="performance-list">
-          <!-- Populated by script.js -->
+      <div class="stats">
+        <div class="stat-pill">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="score">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Combo</span>
+          <span class="stat-value" id="combo">x1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Lives</span>
+          <span class="stat-value" id="lives">3</span>
+        </div>
+        <div class="stat-pill stat-best">
+          <span class="stat-label">Best</span>
+          <span class="stat-value" id="best">0</span>
         </div>
       </div>
-    </section>
+    </header>
 
-    <section id="join" class="section">
-      <div class="container">
-        <h2>Join the Choir</h2>
-        <p>Interested in singing with us? Leave your details and we will reach out about auditions.</p>
-        <form id="join-form" class="join-form">
-          <label for="name">Name</label>
-          <input type="text" id="name" name="name" placeholder="Your name" required />
-
-          <label for="email">Email</label>
-          <input type="email" id="email" name="email" placeholder="you@example.com" required />
-
-          <label for="voice">Voice Part</label>
-          <select id="voice" name="voice">
-            <option value="Soprano">Soprano</option>
-            <option value="Alto">Alto</option>
-            <option value="Tenor">Tenor</option>
-            <option value="Bass">Bass</option>
-            <option value="Unsure">Not sure yet</option>
-          </select>
-
-          <button type="submit" class="btn">Send Interest</button>
-          <p id="form-message" class="form-message" aria-live="polite"></p>
-        </form>
+    <!-- Start / Pause / Game Over Overlay -->
+    <main class="overlay" id="overlay">
+      <div class="card">
+        <p class="eyebrow">Single-Screen 2D Game</p>
+        <h2 id="overlay-title">Freeze Lantern Choirs</h2>
+        <p id="overlay-desc">
+          Tap or click glowing lanterns before they fade below the frost line.
+          Build your combo to awaken the choir's golden harmony.
+        </p>
+        <div class="overlay-score" id="final-score" hidden>
+          Score: <strong id="final-score-value">0</strong>
+        </div>
+        <button id="start-btn" class="btn-primary">Play</button>
       </div>
-    </section>
-  </main>
+    </main>
 
-  <footer id="contact" class="site-footer">
-    <div class="container">
-      <p>&copy; <span id="year"></span> Freeze Lantern Choirs. All rights reserved.</p>
-    </div>
-  </footer>
+    <!-- Bottom Controls Bar -->
+    <footer class="hud-bottom">
+      <p class="hint">Click / Tap lanterns to freeze &amp; chime &bull; Space to pause</p>
+      <div class="controls">
+        <button id="pause-btn" class="btn-icon" aria-label="Pause game" disabled>Pause</button>
+        <button id="restart-btn" class="btn-icon" aria-label="Restart game" disabled>Restart</button>
+      </div>
+    </footer>
+  </div>
 
   <script src="script.js"></script>
 </body>
