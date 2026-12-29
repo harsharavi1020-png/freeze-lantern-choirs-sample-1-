@@ -45,7 +45,7 @@ let score = 0;
 let combo = 1;
 let lives = 3;
 let freezeEnergy = 100;
-const FREEZE_COST = 40;
+const FREEZE_COST = 30;
 let best = Number(localStorage.getItem(STORAGE_KEY) || 0);
 
 let lanterns = [];
@@ -222,7 +222,7 @@ function spawnLantern() {
   const radius = color.name === "emerald" ? 22 : 25 + Math.random() * 5;
   const margin = 90;
   const x = margin + Math.random() * Math.max(40, width - margin * 2);
-  const speedBase = (level >= 2 ? 78 : 55) + Math.min(score * 0.12, 90);
+  const speedBase = (level >= 2 ? 58 : 44) + Math.min(score * 0.08, 55);
 
   lanterns.push({
     x,
@@ -255,7 +255,7 @@ function spawnChoirGroup() {
   const rhythm = CHOIR_RHYTHMS[groupId % CHOIR_RHYTHMS.length];
   const margin = 150;
   const centerX = margin + Math.random() * Math.max(40, width - margin * 2);
-  const baseSpeed = (level >= 2 ? 64 : 50) + Math.min(score * 0.1, 75);
+  const baseSpeed = (level >= 2 ? 52 : 42) + Math.min(score * 0.07, 48);
   const speed = baseSpeed * rhythm.speedMult;
   const offsets = [-68, 0, 68];
 
@@ -393,8 +393,8 @@ function completeTutorial() {
 
 function initObstacles() {
   obstacles = [
-    { x: width * 0.28, y: height * 0.42, w: 120, h: 38, vx: 72 },
-    { x: width * 0.72, y: height * 0.58, w: 140, h: 40, vx: -86 }
+    { x: width * 0.28, y: height * 0.42, w: 100, h: 34, vx: 48 },
+    { x: width * 0.72, y: height * 0.58, w: 115, h: 36, vx: -56 }
   ];
 }
 
@@ -474,7 +474,7 @@ function handlePointer(clientX, clientY) {
 
   // Slowly recharge freeze energy in Level 2
   if (level >= 2 && freezeEnergy < 100) {
-    freezeEnergy = Math.min(100, freezeEnergy + 6 * dt);
+    freezeEnergy = Math.min(100, freezeEnergy + 9 * dt);
     if (energyEl) energyEl.textContent = `${Math.floor(freezeEnergy)}%`;
   }
 
@@ -504,7 +504,7 @@ function handlePointer(clientX, clientY) {
       score += earned;
       combo = Math.min(combo + 1, 8);
       if (level >= 2) {
-        freezeEnergy = Math.min(100, freezeEnergy + 8);
+        freezeEnergy = Math.min(100, freezeEnergy + 10);
       }
       if (score > best) {
         best = score;
@@ -598,7 +598,7 @@ function triggerFreeze() {
 
   // Slowly recharge freeze energy in Level 2
   if (level >= 2 && freezeEnergy < 100) {
-    freezeEnergy = Math.min(100, freezeEnergy + 6 * dt);
+    freezeEnergy = Math.min(100, freezeEnergy + 9 * dt);
     if (energyEl) energyEl.textContent = `${Math.floor(freezeEnergy)}%`;
   }
   if (level >= 2 && freezeEnergy < FREEZE_COST) return;
@@ -693,7 +693,7 @@ function update(dt) {
 
   // Slowly recharge freeze energy in Level 2
   if (level >= 2 && freezeEnergy < 100) {
-    freezeEnergy = Math.min(100, freezeEnergy + 6 * dt);
+    freezeEnergy = Math.min(100, freezeEnergy + 9 * dt);
     if (energyEl) energyEl.textContent = `${Math.floor(freezeEnergy)}%`;
   }
 
@@ -714,8 +714,8 @@ function update(dt) {
   }
 
   spawnTimer -= dt;
-  const baseInterval = level >= 2 ? 1.0 : 1.35;
-  const interval = Math.max(0.45, baseInterval - score * 0.0012);
+  const baseInterval = level >= 2 ? 1.25 : 1.6;
+  const interval = Math.max(0.7, baseInterval - score * 0.0009);
   if (spawnTimer <= 0) {
     spawnLantern();
     spawnTimer = interval;
