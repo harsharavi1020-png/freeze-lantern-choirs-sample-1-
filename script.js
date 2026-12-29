@@ -273,6 +273,8 @@ function winGame() {
   startBtn.textContent = "Play Again";
   freezeBtn.disabled = true;
   pauseBtn.disabled = true;
+  overlay.classList.remove("is-failure");
+  overlay.classList.add("is-victory");
   overlay.classList.remove("hidden");
 }
 
@@ -348,6 +350,7 @@ function startGame() {
   showTutorial('Level 1: Press <strong>F</strong> or click <strong>Freeze</strong> to lock the lantern choir!');
 
   updateHUD();
+  overlay.classList.remove("is-victory", "is-failure");
   overlay.classList.add("hidden");
   freezeBtn.disabled = false;
   pauseBtn.disabled = false;
@@ -386,10 +389,12 @@ function endGame() {
   overlayDesc.textContent = "The lanterns drifted past the frost line. Ready for another chorus?";
   finalScoreValue.textContent = score;
   finalScoreWrap.hidden = false;
-  startBtn.textContent = "Play Again";
+  startBtn.textContent = "Try Again";
   freezeBtn.disabled = true;
   pauseBtn.disabled = true;
   hideTutorial();
+  overlay.classList.remove("is-victory");
+  overlay.classList.add("is-failure");
   overlay.classList.remove("hidden");
 }
 

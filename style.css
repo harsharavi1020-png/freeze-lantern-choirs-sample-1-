@@ -176,6 +176,25 @@ body {
   border: 1px solid var(--border);
   border-radius: 20px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.overlay.is-victory .card {
+  border-color: rgba(247, 201, 107, 0.65);
+  box-shadow: 0 24px 72px rgba(247, 201, 107, 0.22), 0 0 0 1px rgba(124, 212, 240, 0.25);
+}
+
+.overlay.is-victory .card h2 {
+  color: var(--accent);
+}
+
+.overlay.is-failure .card {
+  border-color: rgba(255, 123, 138, 0.6);
+  box-shadow: 0 24px 72px rgba(255, 123, 138, 0.2);
+}
+
+.overlay.is-failure .card h2 {
+  color: var(--danger);
 }
 
 .eyebrow {
