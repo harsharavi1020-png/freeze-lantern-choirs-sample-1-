@@ -44,6 +44,7 @@ let best = Number(localStorage.getItem(STORAGE_KEY) || 0);
 
 let lanterns = [];
 let particles = [];
+let obstacles = [];
 let snowflakes = [];
 let ambientLanterns = [];
 let stars = [];
@@ -296,12 +297,20 @@ function completeTutorial() {
       level = 2;
       updateHUD();
       hideTutorial();
-      // Launch two simultaneous moving choir systems for a more challenging Level 2
+      // Launch two simultaneous moving choir systems and shadow obstacles for Level 2
+      initObstacles();
       spawnChoirGroup();
       spawnChoirGroup();
       spawnTimer = 0.85;
     }
   }, 1800);
+}
+
+function initObstacles() {
+  obstacles = [
+    { x: width * 0.28, y: height * 0.42, w: 120, h: 38, vx: 72 },
+    { x: width * 0.72, y: height * 0.58, w: 140, h: 40, vx: -86 }
+  ];
 }
 
 function startGame() {
@@ -312,6 +321,7 @@ function startGame() {
   lives = 3;
   lanterns = [];
   particles = [];
+  obstacles = [];
   for (const al of ambientLanterns) {
     al.lit = false;
     al.lightAnim = 0;
@@ -371,6 +381,20 @@ function endGame() {
 
 function handlePointer(clientX, clientY) {
   if (state !== "playing") return;
+
+  // Check if a moving shadow obstacle blocks the click
+  for (const ob of obstacles) {
+    const insideX = clientX >= ob.x - ob.w / 2 && clientX <= ob.x + ob.w / 2;
+    const insideY = clientY >= ob.y - ob.h / 2 && clientY <= ob.y + ob.h / 2;
+    if (insideX && insideY) {
+      createBurst(clientX, clientY, "#64748b");
+      if (combo > 1) {
+        combo = 1;
+        updateHUD();
+      }
+      return;
+    }
+  }
 
   for (let i = lanterns.length - 1; i >= 0; i--) {
     const l = lanterns[i];
@@ -538,6 +562,22 @@ function update(dt) {
   }
 
   if (state !== "playing") return;
+
+  // Move shadow obstacles smoothly across the room
+  if (obstacles.length > 0) {
+    const minObX = 90;
+    const maxObX = width - 90;
+    for (const ob of obstacles) {
+      ob.x += ob.vx * dt;
+      if (ob.x - ob.w / 2 < minObX) {
+        ob.x = minObX + ob.w / 2;
+        ob.vx = Math.abs(ob.vx);
+      } else if (ob.x + ob.w / 2 > maxObX) {
+        ob.x = maxObX - ob.w / 2;
+        ob.vx = -Math.abs(ob.vx);
+      }
+    }
+  }
 
   spawnTimer -= dt;
   const baseInterval = level >= 2 ? 1.0 : 1.35;
@@ -950,6 +990,28 @@ function drawChoirLinks() {
   }
 }
 
+function drawObstacles() {
+  for (const ob of obstacles) {
+    ctx.save();
+    ctx.fillStyle = "rgba(10, 14, 24, 0.78)";
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+    ctx.lineWidth = 2;
+
+    const r = ob.h / 2;
+    ctx.beginPath();
+    ctx.roundRect(ob.x - ob.w / 2, ob.y - ob.h / 2, ob.w, ob.h, r);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle mist highlight
+    ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
+    ctx.beginPath();
+    ctx.roundRect(ob.x - ob.w * 0.38, ob.y - ob.h * 0.32, ob.w * 0.76, ob.h * 0.28, r * 0.5);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function loop(now) {
   const dt = Math.min((now - lastTime) / 1000 || 0, 0.05);
   lastTime = now;
@@ -959,6 +1021,7 @@ function loop(now) {
   drawPlayer();
   drawChoirLinks();
   for (const l of lanterns) drawLantern(l);
+  drawObstacles();
   drawParticles();
 
   requestAnimationFrame(loop);
