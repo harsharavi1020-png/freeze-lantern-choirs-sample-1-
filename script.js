@@ -4,6 +4,7 @@ const ctx = canvas.getContext("2d");
 const levelEl = document.getElementById("level");
 const scoreEl = document.getElementById("score");
 const comboEl = document.getElementById("combo");
+const energyEl = document.getElementById("energy");
 const litEl = document.getElementById("lit");
 const livesEl = document.getElementById("lives");
 const bestEl = document.getElementById("best");
@@ -40,6 +41,8 @@ let tutorialStep = 0; // 0: freeze a choir, 1: click a frozen lantern, 2: done
 let score = 0;
 let combo = 1;
 let lives = 3;
+let freezeEnergy = 100;
+const FREEZE_COST = 40;
 let best = Number(localStorage.getItem(STORAGE_KEY) || 0);
 
 let lanterns = [];
@@ -270,6 +273,9 @@ function updateHUD() {
   if (levelEl) levelEl.textContent = level;
   scoreEl.textContent = score;
   comboEl.textContent = `x${combo}`;
+  if (energyEl) {
+    energyEl.textContent = `${Math.floor(freezeEnergy)}%`;
+  }
   if (litEl) {
     const litCount = ambientLanterns.filter((al) => al.lit).length;
     litEl.textContent = `${litCount}/${ambientLanterns.length}`;
@@ -319,6 +325,7 @@ function startGame() {
   score = 0;
   combo = 1;
   lives = 3;
+  freezeEnergy = 100;
   lanterns = [];
   particles = [];
   obstacles = [];
@@ -382,6 +389,12 @@ function endGame() {
 function handlePointer(clientX, clientY) {
   if (state !== "playing") return;
 
+  // Slowly recharge freeze energy in Level 2
+  if (level >= 2 && freezeEnergy < 100) {
+    freezeEnergy = Math.min(100, freezeEnergy + 6 * dt);
+    if (energyEl) energyEl.textContent = `${Math.floor(freezeEnergy)}%`;
+  }
+
   // Check if a moving shadow obstacle blocks the click
   for (const ob of obstacles) {
     const insideX = clientX >= ob.x - ob.w / 2 && clientX <= ob.x + ob.w / 2;
@@ -404,6 +417,9 @@ function handlePointer(clientX, clientY) {
       lanterns.splice(i, 1);
       score += l.points * combo;
       combo = Math.min(combo + 1, 8);
+      if (level >= 2) {
+        freezeEnergy = Math.min(100, freezeEnergy + 8);
+      }
       if (score > best) {
         best = score;
         localStorage.setItem(STORAGE_KEY, String(best));
@@ -491,8 +507,20 @@ const FREEZE_DURATION = 4;
 
 function triggerFreeze() {
   if (state !== "playing") return;
+
+  // Slowly recharge freeze energy in Level 2
+  if (level >= 2 && freezeEnergy < 100) {
+    freezeEnergy = Math.min(100, freezeEnergy + 6 * dt);
+    if (energyEl) energyEl.textContent = `${Math.floor(freezeEnergy)}%`;
+  }
+  if (level >= 2 && freezeEnergy < FREEZE_COST) return;
   const active = lanterns.filter((l) => !l.frozenTime || l.frozenTime <= 0);
   if (active.length === 0) return;
+
+  if (level >= 2) {
+    freezeEnergy = Math.max(0, freezeEnergy - FREEZE_COST);
+    updateHUD();
+  }
 
   // Prefer freezing a moving choir group closest to the frost line, otherwise lowest lantern
   active.sort((a, b) => b.y - a.y);
@@ -562,6 +590,12 @@ function update(dt) {
   }
 
   if (state !== "playing") return;
+
+  // Slowly recharge freeze energy in Level 2
+  if (level >= 2 && freezeEnergy < 100) {
+    freezeEnergy = Math.min(100, freezeEnergy + 6 * dt);
+    if (energyEl) energyEl.textContent = `${Math.floor(freezeEnergy)}%`;
+  }
 
   // Move shadow obstacles smoothly across the room
   if (obstacles.length > 0) {
