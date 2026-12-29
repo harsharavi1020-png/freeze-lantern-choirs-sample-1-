@@ -224,7 +224,35 @@ function lightUpByColor(colorName) {
       litAny = true;
     }
   }
-  if (litAny) updateHUD();
+  if (litAny) {
+    updateHUD();
+    if (state === "playing" && ambientLanterns.length > 0 && ambientLanterns.every((al) => al.lit)) {
+      winGame();
+    }
+  }
+}
+
+function winGame() {
+  state = "gameover";
+  if (score > best) {
+    best = score;
+    localStorage.setItem(STORAGE_KEY, String(best));
+  }
+  updateHUD();
+  hideTutorial();
+
+  for (const al of ambientLanterns) {
+    createBurst(al.x, al.ropeLen, al.color.body);
+  }
+
+  overlayTitle.textContent = "Choir Awakened!";
+  overlayDesc.textContent = "Every required lantern is lit and the room sings in harmony. You won!";
+  finalScoreValue.textContent = score;
+  finalScoreWrap.hidden = false;
+  startBtn.textContent = "Play Again";
+  freezeBtn.disabled = true;
+  pauseBtn.disabled = true;
+  overlay.classList.remove("hidden");
 }
 
 function updateHUD() {
