@@ -17,6 +17,9 @@ const overlayDesc = document.getElementById("overlay-desc");
 const finalScoreWrap = document.getElementById("final-score");
 const finalScoreValue = document.getElementById("final-score-value");
 const startBtn = document.getElementById("start-btn");
+const helpBtn = document.getElementById("help-btn");
+const helpModal = document.getElementById("help-modal");
+const closeHelpBtn = document.getElementById("close-help-btn");
 const freezeBtn = document.getElementById("freeze-btn");
 const pauseBtn = document.getElementById("pause-btn");
 const restartBtn = document.getElementById("restart-btn");
@@ -1187,6 +1190,21 @@ startBtn.addEventListener("click", () => {
   }
 });
 
+function openHelp() {
+  if (!helpModal) return;
+  helpModal.classList.remove("hidden");
+}
+
+function closeHelp() {
+  if (!helpModal) return;
+  helpModal.classList.add("hidden");
+}
+
+helpBtn.addEventListener("click", openHelp);
+closeHelpBtn.addEventListener("click", closeHelp);
+helpModal.addEventListener("click", (e) => {
+  if (e.target === helpModal) closeHelp();
+});
 freezeBtn.addEventListener("click", triggerFreeze);
 pauseBtn.addEventListener("click", togglePause);
 restartBtn.addEventListener("click", startGame);
@@ -1205,6 +1223,8 @@ window.addEventListener("keydown", (e) => {
   ) {
     e.preventDefault();
   }
+
+  if (e.code === "Escape") closeHelp();
 
   if (e.code === "Space" && (state === "playing" || state === "paused")) {
     e.preventDefault();

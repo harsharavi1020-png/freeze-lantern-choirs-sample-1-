@@ -202,6 +202,36 @@ body {
   color: var(--danger);
 }
 
+.card-help {
+  text-align: left;
+  width: min(500px, 100%);
+}
+
+.card-help .eyebrow,
+.card-help h2 {
+  text-align: center;
+}
+
+.help-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.help-list strong {
+  color: var(--text);
+}
+
+.card-help .btn-primary {
+  display: flex;
+  margin: 0 auto;
+}
+
 .eyebrow {
   font-size: 0.75rem;
   text-transform: uppercase;

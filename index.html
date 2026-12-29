@@ -70,10 +70,26 @@
       </div>
     </main>
 
+    <!-- Help Modal -->
+    <aside class="overlay hidden" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="card card-help">
+        <p class="eyebrow">How to Play</p>
+        <h2 id="help-title">Game Guide</h2>
+        <ul class="help-list">
+          <li><strong>Rules:</strong> Click or tap glowing lanterns before they cross the frost line. Light up all hanging room lanterns to win!</li>
+          <li><strong>Controls:</strong> Move with <strong>WASD</strong> or <strong>Arrow Keys</strong>, press <strong>F</strong> to Freeze, and <strong>Space</strong> to Pause.</li>
+          <li><strong>Lantern Activation:</strong> Chiming a lantern lights up matching colored lanterns above. Avoid clicking through dark shadow obstacles in Level 2.</li>
+          <li><strong>Freeze Mechanic:</strong> Temporarily locks <strong>one</strong> moving lantern or choir group for 4 seconds while all other systems keep moving. In Level 2, each Freeze uses 40% energy.</li>
+        </ul>
+        <button id="close-help-btn" class="btn-primary">Got It</button>
+      </div>
+    </aside>
+
     <!-- Bottom Controls Bar -->
     <footer class="hud-bottom">
       <p class="hint">WASD / Arrows move &bull; F to Freeze &bull; Space to pause</p>
       <div class="controls">
+        <button id="help-btn" class="btn-icon" aria-label="Open help screen">Help</button>
         <button id="freeze-btn" class="btn-icon btn-freeze" aria-label="Freeze one lantern system" disabled>Freeze (F)</button>
         <button id="pause-btn" class="btn-icon" aria-label="Pause game" disabled>Pause</button>
         <button id="restart-btn" class="btn-icon" aria-label="Restart game" disabled>Restart</button>
