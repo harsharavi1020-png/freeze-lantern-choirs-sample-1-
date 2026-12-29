@@ -47,8 +47,74 @@ let best = Number(localStorage.getItem(STORAGE_KEY) || 0);
 
 let lanterns = [];
 let particles = [];
+let floatingTexts = [];
 let obstacles = [];
 let snowflakes = [];
+
+// Lightweight Web Audio API synthesizer for choir chimes & feedback
+let audioCtx = null;
+const CHIME_NOTES = {
+  gold: 523.25,    // C5
+  rose: 587.33,    // D5
+  violet: 659.25,  // E5
+  frost: 783.99,   // G5
+  emerald: 880.0   // A5
+};
+
+function getAudio() {
+  if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playTone(freq, duration = 0.45, type = "sine", gainPeak = 0.12) {
+  const ctxAudio = getAudio();
+  if (!ctxAudio) return;
+  const now = ctxAudio.currentTime;
+  const osc = ctxAudio.createOscillator();
+  const gain = ctxAudio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+  osc.connect(gain);
+  gain.connect(ctxAudio.destination);
+  osc.start(now);
+  osc.stop(now + duration + 0.02);
+}
+
+function playChime(colorName, isFrozen = false) {
+  const base = CHIME_NOTES[colorName] || 523.25;
+  playTone(base, 0.55, "sine", 0.11);
+  if (isFrozen) {
+    playTone(base * 1.5, 0.65, "triangle", 0.07);
+  }
+}
+
+function playFreezeSound() {
+  playTone(987.77, 0.35, "triangle", 0.08);
+  setTimeout(() => playTone(659.25, 0.45, "sine", 0.07), 60);
+}
+
+function playWinSound() {
+  [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+    setTimeout(() => playTone(freq, 0.85, "sine", 0.1), i * 110);
+  });
+}
+
+function playFailSound() {
+  playTone(329.63, 0.45, "triangle", 0.08);
+  setTimeout(() => playTone(261.63, 0.65, "sine", 0.09), 160);
+}
+
+function addFloatingText(x, y, text, color = "#fff4cf") {
+  floatingTexts.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+}
 let ambientLanterns = [];
 let stars = [];
 let spawnTimer = 0;
@@ -266,6 +332,7 @@ function winGame() {
     createBurst(al.x, al.ropeLen, al.color.body);
   }
 
+  playWinSound();
   overlayTitle.textContent = "Choir Awakened!";
   overlayDesc.textContent = `Every lantern is lit! Efficiency bonus: +${totalBonus} (${livesBonus} lives + ${energyBonus} energy).`;
   finalScoreValue.textContent = score;
@@ -385,6 +452,7 @@ function endGame() {
   }
   updateHUD();
 
+  playFailSound();
   overlayTitle.textContent = "Harmony Faded";
   overlayDesc.textContent = "The lanterns drifted past the frost line. Ready for another chorus?";
   finalScoreValue.textContent = score;
@@ -427,8 +495,10 @@ function handlePointer(clientX, clientY) {
     const dy = clientY - l.y;
     if (dx * dx + dy * dy <= (l.r + 12) * (l.r + 12)) {
       lanterns.splice(i, 1);
-      const precisionBonus = l.frozenTime > 0 ? 20 : 0;
-      score += (l.points + precisionBonus) * combo;
+      const isFrozen = l.frozenTime > 0;
+      const precisionBonus = isFrozen ? 20 : 0;
+      const earned = (l.points + precisionBonus) * combo;
+      score += earned;
       combo = Math.min(combo + 1, 8);
       if (level >= 2) {
         freezeEnergy = Math.min(100, freezeEnergy + 8);
@@ -438,8 +508,10 @@ function handlePointer(clientX, clientY) {
         localStorage.setItem(STORAGE_KEY, String(best));
       }
       createBurst(l.x, l.y, l.color.body);
+      playChime(l.color.name, isFrozen);
+      addFloatingText(l.x, l.y - 12, isFrozen ? `+${earned} ✦` : `+${earned}`, l.color.core);
       lightUpByColor(l.color.name);
-      if (level === 1 && tutorialStep === 1 && l.frozenTime > 0) {
+      if (level === 1 && tutorialStep === 1 && isFrozen) {
         completeTutorial();
       }
       updateHUD();
@@ -550,7 +622,9 @@ function triggerFreeze() {
     target.frozenTime = FREEZE_DURATION;
     createBurst(target.x, target.y, "#7cd4f0");
   }
+  playFreezeSound();
   lightUpByColor("frost");
+  addFloatingText(target.x, target.y - target.r - 12, "FROZEN!", "#b8f1ff");
   if (level === 1 && tutorialStep === 0) {
     tutorialStep = 1;
     showTutorial("Great! Now <strong>click a frozen lantern</strong> while others keep moving.");
@@ -599,6 +673,16 @@ function update(dt) {
     p.life -= dt;
     if (p.life <= 0) {
       particles.splice(i, 1);
+    }
+  }
+
+  // Update floating score/feedback popups
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 42 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) {
+      floatingTexts.splice(i, 1);
     }
   }
 
@@ -1059,6 +1143,19 @@ function drawObstacles() {
   }
 }
 
+function drawFloatingTexts() {
+  ctx.save();
+  ctx.font = "700 16px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "center";
+  for (const ft of floatingTexts) {
+    const alpha = Math.max(0, ft.life / ft.maxLife);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+  }
+  ctx.restore();
+}
+
 function loop(now) {
   const dt = Math.min((now - lastTime) / 1000 || 0, 0.05);
   lastTime = now;
@@ -1070,6 +1167,7 @@ function loop(now) {
   for (const l of lanterns) drawLantern(l);
   drawObstacles();
   drawParticles();
+  drawFloatingTexts();
 
   requestAnimationFrame(loop);
 }
