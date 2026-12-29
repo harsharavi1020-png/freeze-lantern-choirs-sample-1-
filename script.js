@@ -248,6 +248,13 @@ function lightUpByColor(colorName) {
 
 function winGame() {
   state = "gameover";
+
+  // Efficiency bonus for remaining lives and freeze energy
+  const livesBonus = lives * 100;
+  const energyBonus = Math.floor(freezeEnergy) * 2;
+  const totalBonus = livesBonus + energyBonus;
+  score += totalBonus;
+
   if (score > best) {
     best = score;
     localStorage.setItem(STORAGE_KEY, String(best));
@@ -260,7 +267,7 @@ function winGame() {
   }
 
   overlayTitle.textContent = "Choir Awakened!";
-  overlayDesc.textContent = "Every required lantern is lit and the room sings in harmony. You won!";
+  overlayDesc.textContent = `Every lantern is lit! Efficiency bonus: +${totalBonus} (${livesBonus} lives + ${energyBonus} energy).`;
   finalScoreValue.textContent = score;
   finalScoreWrap.hidden = false;
   startBtn.textContent = "Play Again";
@@ -415,7 +422,8 @@ function handlePointer(clientX, clientY) {
     const dy = clientY - l.y;
     if (dx * dx + dy * dy <= (l.r + 12) * (l.r + 12)) {
       lanterns.splice(i, 1);
-      score += l.points * combo;
+      const precisionBonus = l.frozenTime > 0 ? 20 : 0;
+      score += (l.points + precisionBonus) * combo;
       combo = Math.min(combo + 1, 8);
       if (level >= 2) {
         freezeEnergy = Math.min(100, freezeEnergy + 8);
