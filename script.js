@@ -36,8 +36,8 @@ let spawnTimer = 0;
 let lastTime = 0;
 let sceneTime = 0;
 
-// Sample player character (Lantern Keeper) with smooth movement
-const keys = { left: false, right: false, up: false };
+// Sample player character (Lantern Keeper) with smooth 4-way movement
+const keys = { left: false, right: false, up: false, down: false };
 const player = {
   x: 0,
   y: 0,
@@ -48,7 +48,6 @@ const player = {
   accel: 1800,
   friction: 0.86,
   bobPhase: 0,
-  grounded: true,
   initialized: false
 };
 
@@ -71,7 +70,7 @@ function resize() {
     player.initialized = true;
   } else {
     player.x = Math.max(50, Math.min(width - 50, player.x));
-    if (player.grounded) player.y = frostLineY();
+    player.y = Math.max(110, Math.min(frostLineY(), player.y));
   }
   if (snowflakes.length === 0) {
     initSnow();
@@ -239,44 +238,64 @@ function handlePointer(clientX, clientY) {
 }
 
 function updatePlayer(dt) {
-  const inputX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  let inputX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  let inputY = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+
+  // Normalize diagonal input so moving diagonally isn't faster
+  if (inputX !== 0 && inputY !== 0) {
+    const inv = 1 / Math.SQRT2;
+    inputX *= inv;
+    inputY *= inv;
+  }
+
   if (inputX !== 0) {
     player.vx += inputX * player.accel * dt;
-    player.facing = inputX;
+    player.facing = inputX > 0 ? 1 : -1;
   } else {
-    // Smooth exponential-like damping so the character glides to a stop
     player.vx *= Math.pow(player.friction, dt * 60);
     if (Math.abs(player.vx) < 2) player.vx = 0;
   }
 
-  player.vx = Math.max(-player.speed, Math.min(player.speed, player.vx));
+  if (inputY !== 0) {
+    player.vy += inputY * player.accel * dt;
+  } else {
+    player.vy *= Math.pow(player.friction, dt * 60);
+    if (Math.abs(player.vy) < 2) player.vy = 0;
+  }
+
+  // Clamp total speed
+  const speedMag = Math.hypot(player.vx, player.vy);
+  if (speedMag > player.speed) {
+    const scale = player.speed / speedMag;
+    player.vx *= scale;
+    player.vy *= scale;
+  }
+
   player.x += player.vx * dt;
-
-  // Keep player inside the room pillars
-  const pad = Math.min(72, width * 0.08) + 28;
-  if (player.x < pad) {
-    player.x = pad;
-    player.vx = 0;
-  } else if (player.x > width - pad) {
-    player.x = width - pad;
-    player.vx = 0;
-  }
-
-  // Gentle jump / float
-  const floorY = frostLineY();
-  if (keys.up && player.grounded) {
-    player.vy = -380;
-    player.grounded = false;
-  }
-  player.vy += 980 * dt;
   player.y += player.vy * dt;
-  if (player.y >= floorY) {
-    player.y = floorY;
-    player.vy = 0;
-    player.grounded = true;
+
+  // Keep player inside the room boundaries
+  const padX = Math.min(72, width * 0.08) + 28;
+  const minY = 110;
+  const maxY = frostLineY();
+
+  if (player.x < padX) {
+    player.x = padX;
+    player.vx = 0;
+  } else if (player.x > width - padX) {
+    player.x = width - padX;
+    player.vx = 0;
   }
 
-  const moveRatio = Math.min(1, Math.abs(player.vx) / player.speed);
+  if (player.y < minY) {
+    player.y = minY;
+    player.vy = 0;
+  } else if (player.y > maxY) {
+    player.y = maxY;
+    player.vy = 0;
+  }
+
+  const moveRatio = Math.min(1, speedMag / player.speed);
   player.bobPhase += dt * (2.5 + moveRatio * 6);
 }
 
@@ -694,6 +713,13 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
   if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
   if (e.code === "ArrowUp" || e.code === "KeyW") keys.up = true;
+  if (e.code === "ArrowDown" || e.code === "KeyS") keys.down = true;
+
+  if (
+    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.code)
+  ) {
+    e.preventDefault();
+  }
 
   if (e.code === "Space" && (state === "playing" || state === "paused")) {
     e.preventDefault();
@@ -705,6 +731,7 @@ window.addEventListener("keyup", (e) => {
   if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
   if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
   if (e.code === "ArrowUp" || e.code === "KeyW") keys.up = false;
+  if (e.code === "ArrowDown" || e.code === "KeyS") keys.down = false;
 });
 
 // Init
