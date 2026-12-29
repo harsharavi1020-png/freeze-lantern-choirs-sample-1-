@@ -1,11 +1,14 @@
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
+const levelEl = document.getElementById("level");
 const scoreEl = document.getElementById("score");
 const comboEl = document.getElementById("combo");
 const litEl = document.getElementById("lit");
 const livesEl = document.getElementById("lives");
 const bestEl = document.getElementById("best");
+const tutorialBanner = document.getElementById("tutorial-banner");
+const tutorialText = document.getElementById("tutorial-text");
 
 const overlay = document.getElementById("overlay");
 const overlayTitle = document.getElementById("overlay-title");
@@ -32,6 +35,8 @@ let height = 0;
 let dpr = 1;
 
 let state = "menu"; // "menu" | "playing" | "paused" | "gameover"
+let level = 1;
+let tutorialStep = 0; // 0: freeze a choir, 1: click a frozen lantern, 2: done
 let score = 0;
 let combo = 1;
 let lives = 3;
@@ -223,6 +228,7 @@ function lightUpByColor(colorName) {
 }
 
 function updateHUD() {
+  if (levelEl) levelEl.textContent = level;
   scoreEl.textContent = score;
   comboEl.textContent = `x${combo}`;
   if (litEl) {
@@ -233,7 +239,32 @@ function updateHUD() {
   bestEl.textContent = best;
 }
 
+function showTutorial(message) {
+  if (!tutorialBanner || !tutorialText) return;
+  tutorialText.innerHTML = message;
+  tutorialBanner.hidden = false;
+}
+
+function hideTutorial() {
+  if (tutorialBanner) tutorialBanner.hidden = true;
+}
+
+function completeTutorial() {
+  if (level !== 1) return;
+  tutorialStep = 2;
+  showTutorial("Tutorial Complete! <strong>Level 2</strong> unlocked.");
+  setTimeout(() => {
+    if (state === "playing") {
+      level = 2;
+      updateHUD();
+      hideTutorial();
+    }
+  }, 1800);
+}
+
 function startGame() {
+  level = 1;
+  tutorialStep = 0;
   score = 0;
   combo = 1;
   lives = 3;
@@ -243,8 +274,12 @@ function startGame() {
     al.lit = false;
     al.lightAnim = 0;
   }
-  spawnTimer = 0.25;
+  spawnTimer = 2.0;
   state = "playing";
+
+  // Spawn an easy starter choir group for the Level 1 tutorial
+  spawnChoirGroup();
+  showTutorial('Level 1: Press <strong>F</strong> or click <strong>Freeze</strong> to lock the lantern choir!');
 
   updateHUD();
   overlay.classList.add("hidden");
@@ -288,6 +323,7 @@ function endGame() {
   startBtn.textContent = "Play Again";
   freezeBtn.disabled = true;
   pauseBtn.disabled = true;
+  hideTutorial();
   overlay.classList.remove("hidden");
 }
 
@@ -308,6 +344,9 @@ function handlePointer(clientX, clientY) {
       }
       createBurst(l.x, l.y, l.color.body);
       lightUpByColor(l.color.name);
+      if (level === 1 && tutorialStep === 1 && l.frozenTime > 0) {
+        completeTutorial();
+      }
       updateHUD();
       return;
     }
@@ -405,6 +444,10 @@ function triggerFreeze() {
     createBurst(target.x, target.y, "#7cd4f0");
   }
   lightUpByColor("frost");
+  if (level === 1 && tutorialStep === 0) {
+    tutorialStep = 1;
+    showTutorial("Great! Now <strong>click a frozen lantern</strong> while others keep moving.");
+  }
 
   freezeBtn.disabled = true;
   freezeBtn.textContent = "Frozen...";
