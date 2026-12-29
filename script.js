@@ -30,8 +30,11 @@ let best = Number(localStorage.getItem(STORAGE_KEY) || 0);
 let lanterns = [];
 let particles = [];
 let snowflakes = [];
+let ambientLanterns = [];
+let stars = [];
 let spawnTimer = 0;
 let lastTime = 0;
+let sceneTime = 0;
 
 bestEl.textContent = best;
 
@@ -45,9 +48,33 @@ function resize() {
   canvas.style.height = `${height}px`;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+  initRoomScene();
   if (snowflakes.length === 0) {
     initSnow();
   }
+}
+
+function initRoomScene() {
+  const count = Math.max(5, Math.min(9, Math.floor(width / 170)));
+  ambientLanterns = Array.from({ length: count }, (_, i) => {
+    const t = count === 1 ? 0.5 : i / (count - 1);
+    const x = width * (0.1 + t * 0.8);
+    const archDrop = Math.sin(t * Math.PI) * 36;
+    return {
+      x,
+      ropeLen: 52 + (i % 2) * 28 + archDrop,
+      r: 11 + (i % 3) * 3,
+      phase: i * 1.1,
+      hue: i % 3 === 0 ? "frost" : "gold"
+    };
+  });
+
+  stars = Array.from({ length: 28 }, () => ({
+    x: 0.32 + Math.random() * 0.36,
+    y: 0.1 + Math.random() * 0.45,
+    r: 0.8 + Math.random() * 1.4,
+    phase: Math.random() * Math.PI * 2
+  }));
 }
 
 function initSnow() {
@@ -188,7 +215,9 @@ function handlePointer(clientX, clientY) {
 }
 
 function update(dt) {
-  // Always drift snow for lively atmosphere
+  sceneTime += dt;
+
+  // Always drift snow / magical motes for lively atmosphere
   for (const s of snowflakes) {
     s.x += s.vx * dt;
     s.y += s.vy * dt;
@@ -244,28 +273,186 @@ function update(dt) {
 }
 
 function drawBackground() {
-  const grad = ctx.createLinearGradient(0, 0, 0, height);
-  grad.addColorStop(0, "#07111e");
-  grad.addColorStop(0.65, "#10233a");
-  grad.addColorStop(1, "#183352");
-  ctx.fillStyle = grad;
+  // Dark magical room wall gradient
+  const wallGrad = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.4,
+    Math.min(width, height) * 0.08,
+    width * 0.5,
+    height * 0.5,
+    Math.max(width, height) * 0.78
+  );
+  wallGrad.addColorStop(0, "#17253b");
+  wallGrad.addColorStop(0.5, "#0d1626");
+  wallGrad.addColorStop(1, "#060b14");
+  ctx.fillStyle = wallGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // Snowflakes
-  for (const s of snowflakes) {
+  // Arched magical window in the center
+  const winW = Math.min(340, width * 0.38);
+  const winH = Math.min(height * 0.62, 460);
+  const winX = (width - winW) / 2;
+  const winY = height * 0.14;
+  const archR = winW / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(winX, winY + winH);
+  ctx.lineTo(winX, winY + archR);
+  ctx.arc(width / 2, winY + archR, archR, Math.PI, 0, false);
+  ctx.lineTo(winX + winW, winY + winH);
+  ctx.closePath();
+
+  // Night sky inside window
+  const skyGrad = ctx.createLinearGradient(0, winY, 0, winY + winH);
+  skyGrad.addColorStop(0, "#050d1a");
+  skyGrad.addColorStop(0.6, "#102442");
+  skyGrad.addColorStop(1, "#1e3a5f");
+  ctx.fillStyle = skyGrad;
+  ctx.fill();
+
+  // Soft moonlight clipped to window
+  ctx.clip();
+  const moonX = width / 2 + winW * 0.18;
+  const moonY = winY + archR * 0.78;
+  const moonGlow = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 120);
+  moonGlow.addColorStop(0, "rgba(220, 240, 255, 0.35)");
+  moonGlow.addColorStop(1, "transparent");
+  ctx.fillStyle = moonGlow;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 120, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#e8f4ff";
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Twinkling stars in the window
+  for (const st of stars) {
+    const twinkle = 0.45 + 0.55 * Math.sin(sceneTime * 1.6 + st.phase);
+    ctx.fillStyle = `rgba(235, 246, 255, ${twinkle * 0.85})`;
     ctx.beginPath();
-    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(220, 240, 255, ${s.alpha})`;
+    ctx.arc(st.x * width, st.y * height, st.r, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Frost line
-  const lineY = frostLineY();
+  // Subtle window mullions
+  ctx.strokeStyle = "rgba(10, 18, 30, 0.75)";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(width / 2, winY);
+  ctx.lineTo(width / 2, winY + winH);
+  ctx.moveTo(winX, winY + winH * 0.55);
+  ctx.lineTo(winX + winW, winY + winH * 0.55);
+  ctx.stroke();
+  ctx.restore();
+
+  // Window frame outline
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(0, lineY);
-  ctx.lineTo(width, lineY);
-  ctx.strokeStyle = "rgba(124, 212, 240, 0.35)";
+  ctx.moveTo(winX, winY + winH);
+  ctx.lineTo(winX, winY + archR);
+  ctx.arc(width / 2, winY + archR, archR, Math.PI, 0, false);
+  ctx.lineTo(winX + winW, winY + winH);
+  ctx.strokeStyle = "rgba(124, 212, 240, 0.2)";
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.restore();
+
+  // Wooden/stone room floor
+  const floorY = frostLineY();
+  const floorGrad = ctx.createLinearGradient(0, floorY, 0, height);
+  floorGrad.addColorStop(0, "#101a2c");
+  floorGrad.addColorStop(1, "#050911");
+  ctx.fillStyle = floorGrad;
+  ctx.fillRect(0, floorY, width, height - floorY);
+
+  // Subtle moonlight reflection on the floor
+  const reflectGrad = ctx.createRadialGradient(
+    width / 2,
+    floorY + 18,
+    10,
+    width / 2,
+    floorY + 30,
+    winW * 0.65
+  );
+  reflectGrad.addColorStop(0, "rgba(124, 212, 240, 0.14)");
+  reflectGrad.addColorStop(1, "transparent");
+  ctx.fillStyle = reflectGrad;
+  ctx.fillRect(0, floorY, width, height - floorY);
+
+  // Side room pillars
+  const pillarW = Math.min(72, width * 0.08);
+  const pillarGrad = ctx.createLinearGradient(0, 0, pillarW, 0);
+  pillarGrad.addColorStop(0, "#050a12");
+  pillarGrad.addColorStop(1, "#121f33");
+  ctx.fillStyle = pillarGrad;
+  ctx.fillRect(0, 0, pillarW, floorY);
+
+  const rightPillarGrad = ctx.createLinearGradient(width - pillarW, 0, width, 0);
+  rightPillarGrad.addColorStop(0, "#121f33");
+  rightPillarGrad.addColorStop(1, "#050a12");
+  ctx.fillStyle = rightPillarGrad;
+  ctx.fillRect(width - pillarW, 0, pillarW, floorY);
+
+  // Hanging magical room lanterns (decorative, gently swaying)
+  for (const al of ambientLanterns) {
+    const sway = Math.sin(sceneTime * 1.1 + al.phase) * 6;
+    const pulse = 0.85 + 0.15 * Math.sin(sceneTime * 2.1 + al.phase);
+    const lx = al.x + sway;
+    const ly = al.ropeLen;
+
+    // Hanging cord
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(al.x, 0);
+    ctx.lineTo(lx, ly - al.r);
+    ctx.stroke();
+
+    // Warm ambient glow
+    const glowR = al.r * 5.2 * pulse;
+    const glow = ctx.createRadialGradient(lx, ly, al.r * 0.2, lx, ly, glowR);
+    if (al.hue === "frost") {
+      glow.addColorStop(0, "rgba(124, 212, 240, 0.32)");
+      glow.addColorStop(1, "transparent");
+    } else {
+      glow.addColorStop(0, "rgba(247, 201, 107, 0.34)");
+      glow.addColorStop(1, "transparent");
+    }
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(lx, ly, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lantern glass body
+    ctx.fillStyle = al.hue === "frost" ? "rgba(124, 212, 240, 0.85)" : "rgba(247, 201, 107, 0.9)";
+    ctx.beginPath();
+    ctx.ellipse(lx, ly, al.r * 0.72, al.r, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bright candle core
+    ctx.fillStyle = al.hue === "frost" ? "#effcff" : "#fff7dc";
+    ctx.beginPath();
+    ctx.arc(lx, ly + 1, al.r * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Floating magical dust motes / snow
+  for (const s of snowflakes) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(225, 242, 255, ${s.alpha * 0.75})`;
+    ctx.fill();
+  }
+
+  // Frost line marking the floor edge
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, floorY);
+  ctx.lineTo(width, floorY);
+  ctx.strokeStyle = "rgba(124, 212, 240, 0.38)";
   ctx.lineWidth = 2;
   ctx.setLineDash([8, 8]);
   ctx.stroke();
