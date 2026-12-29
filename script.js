@@ -137,8 +137,9 @@ const PATTERNS = ["sway", "sine", "spiral", "zigzag"];
 let nextGroupId = 1;
 
 function spawnLantern() {
-  // 25% chance to spawn a synchronized 3-lantern choir formation
-  if (Math.random() < 0.25) {
+  // Higher chance of synchronized choir formations in Level 2
+  const choirChance = level >= 2 ? 0.45 : 0.25;
+  if (Math.random() < choirChance) {
     spawnChoirGroup();
     return;
   }
@@ -148,7 +149,7 @@ function spawnLantern() {
   const radius = color.name === "emerald" ? 22 : 25 + Math.random() * 5;
   const margin = 90;
   const x = margin + Math.random() * Math.max(40, width - margin * 2);
-  const speedBase = 55 + Math.min(score * 0.12, 90);
+  const speedBase = (level >= 2 ? 78 : 55) + Math.min(score * 0.12, 90);
 
   lanterns.push({
     x,
@@ -280,12 +281,16 @@ function hideTutorial() {
 function completeTutorial() {
   if (level !== 1) return;
   tutorialStep = 2;
-  showTutorial("Tutorial Complete! <strong>Level 2</strong> unlocked.");
+  showTutorial("Tutorial Complete! <strong>Level 2</strong> — multiple choirs awaken!");
   setTimeout(() => {
     if (state === "playing") {
       level = 2;
       updateHUD();
       hideTutorial();
+      // Launch two simultaneous moving choir systems for a more challenging Level 2
+      spawnChoirGroup();
+      spawnChoirGroup();
+      spawnTimer = 0.85;
     }
   }, 1800);
 }
@@ -526,7 +531,8 @@ function update(dt) {
   if (state !== "playing") return;
 
   spawnTimer -= dt;
-  const interval = Math.max(0.55, 1.35 - score * 0.0012);
+  const baseInterval = level >= 2 ? 1.0 : 1.35;
+  const interval = Math.max(0.45, baseInterval - score * 0.0012);
   if (spawnTimer <= 0) {
     spawnLantern();
     spawnTimer = interval;
